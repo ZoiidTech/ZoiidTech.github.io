@@ -1,0 +1,32 @@
+{
+  "id": "/",
+  "name": "Zoiid Tech VTG-4K",
+  "short_name": "VTG-4K",
+  "description": "4K Video Test Pattern Generator for Android DP Alt-Mode and HDMI displays",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#040c09",
+  "theme_color": "#111318",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
