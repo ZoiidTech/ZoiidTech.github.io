@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="mobile-web-app-capable" content="yes" />
+<title>Zoiid Tech — HDMI Video Test Generator (HD / 4K)</title>
+<style>
+  :root {
+    --chassis-edge: #2c313a;
+    --rubber-grip: #101216;
+    --oled-bg: #040c09;
+    --oled-fg: #3ef2b1;
+    --oled-amber: #ffbe3b;
+    --oled-dim: #1d6b50;
+    --btn-text: #e6e9ef;
+    --accent-blue: #2f81f7;
+    --accent-red: #f85149;
+    --accent-green: #2ea043;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100dvh;
+    background: #000;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--btn-text);
+  }
+
+  /* ================= ZOIID TECH SPLASH SCREEN ================= */
+  #splashScreen {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: radial-gradient(circle at 50% 42%, #131924 0%, #07090d 65%, #000000 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    cursor: pointer;
+    opacity: 1;
+    transition: opacity 0.45s ease;
+  }
+
+  #splashScreen.fade-out {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .splash-card {
+    width: min(460px, 92vw);
+    padding: 30px 26px 26px;
+    border-radius: 18px;
+    background: rgba(16, 20, 27, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    animation: splashRise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  @keyframes splashRise {
+    from { opacity: 0; transform: translateY(14px) scale(0.97); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .splash-bars {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    height: 6px;
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 0 auto 20px;
+    width: 72%;
+    box-shadow: 0 0 16px rgba(62, 242, 177, 0.18);
+  }
+  .splash-bars span:nth-child(1) { background: #bfbfbf; }
+  .splash-bars span:nth-child(2) { background: #bfbf00; }
+  .splash-bars span:nth-child(3) { background: #00bfbf; }
+  .splash-bars span:nth-child(4) { background: #00bf00; }
+  .splash-bars span:nth-child(5) { background: #bf00bf; }
+  .splash-bars span:nth-child(6) { background: #bf0000; }
+  .splash-bars span:nth-child(7) { background: #0000bf; }
+
+  .splash-logo {
+    font-size: clamp(28px, 6vw, 42px);
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    margin: 0 0 6px;
+    background: linear-gradient(135deg, #ffffff 0%, #c8d6e5 55%, #3ef2b1 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .splash-sub {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #8b949e;
+    margin-bottom: 22px;
+  }
+
+  .splash-progress-track {
+    width: 100%;
+    height: 4px;
+    background: #1b212b;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 12px;
+  }
+
+  .splash-progress-fill {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, #2f81f7, #3ef2b1);
+    animation: bootFill 1.85s ease-out forwards;
+  }
+
+  @keyframes bootFill {
+    0%   { width: 8%; }
+    45%  { width: 62%; }
+    100% { width: 100%; }
+  }
+
+  .splash-status {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    color: #3ef2b1;
+    letter-spacing: 0.05em;
+  }
+
+  .splash-skip {
+    margin-top: 14px;
+    font-size: 10px;
+    color: #6e7681;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* ================= VIDEO STAGE ================= */
+  #stage {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+  }
+
+  #patternCanvas {
+    width: 100vw;
+    height: 100dvh;
+    object-fit: contain;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    display: block;
+  }
+
+  #iosVideoSink {
+    position: fixed;
+    width: 1px;
+    height: 1px;
+    opacity: 0.001;
+    pointer-events: none;
+    bottom: 0;
+    right: 0;
+  }
+
+  #restoreHint {
+    position: fixed;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    right: calc(14px + env(safe-area-inset-right));
+    padding: 8px 13px;
+    border-radius: 999px;
+    background: rgba(15, 17, 22, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.9);
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    z-index: 25;
+  }
+  body.osd-hidden:hover #restoreHint,
+  #restoreHint.flash { opacity: 1; }
+
+  /* ================= GENERATOR CHASSIS ================= */
+  #generatorUnit {
+    position: fixed;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(900px, calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    background: linear-gradient(180deg, #22262e 0%, #14171c 100%);
+    border: 2px solid var(--chassis-edge);
+    border-radius: 18px;
+    box-shadow:
+      0 24px 64px rgba(0, 0, 0, 0.88),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      0 0 0 5px var(--rubber-grip);
+    padding: 12px 15px 14px;
+    z-index: 30;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+  }
+
+  body.osd-hidden #generatorUnit {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-50%) translateY(24px);
+  }
+
+  .unit-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 9px;
+    padding: 0 2px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #c9d1d9;
+  }
+
+  .brand-tag {
+    color: #3ef2b1;
+    font-weight: 800;
+  }
+
+  .status-leds {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: #8b949e;
+  }
+
+  .led-wrap { display: flex; align-items: center; gap: 4px; }
+
+  .led {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #2b303a;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.8);
+  }
+  .led.green { background: #2ea043; box-shadow: 0 0 8px #2ea043; }
+  .led.amber { background: #d29922; box-shadow: 0 0 8px #d29922; }
+  .led.blue  { background: #2f81f7; box-shadow: 0 0 8px #2f81f7; }
+  .led.red   { background: #f85149; box-shadow: 0 0 8px #f85149; }
+
+  .oled-bezel {
+    background: #080a0d;
+    border: 2px solid #040506;
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-bottom: 11px;
+    box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.9);
+  }
+
+  .oled-screen {
+    background: var(--oled-bg);
+    border: 1px solid #0e2920;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--oled-fg);
+    display: grid;
+    grid-template-columns: 1.35fr 1.05fr 1.15fr;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .oled-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .oled-label { font-size: 9px; color: var(--oled-dim); text-transform: uppercase; letter-spacing: 0.08em; }
+  .oled-val { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .oled-sub { font-size: 10px; color: #29b380; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .controls-deck {
+    display: grid;
+    grid-template-columns: 1.28fr 0.84fr 1.28fr;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .btn-cluster {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+
+  button.hw-btn {
+    appearance: none;
+    touch-action: manipulation;
+    min-height: 44px;
+    border: 1px solid #3a414d;
+    border-bottom: 3px solid #0c0e12;
+    background: linear-gradient(180deg, #2d333d 0%, #21262e 100%);
+    color: var(--btn-text);
+    border-radius: 8px;
+    padding: 7px 6px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    transition: transform 0.06s ease, background 0.12s ease, border-color 0.12s ease;
+  }
+
+  button.hw-btn:active { transform: translateY(1px); border-bottom-width: 1px; }
+  button.hw-btn.is-active {
+    border-color: var(--accent-blue);
+    box-shadow: 0 0 10px rgba(47, 129, 247, 0.35), inset 0 0 8px rgba(47, 129, 247, 0.15);
+  }
+  button.hw-btn.is-green-active {
+    border-color: var(--accent-green);
+    box-shadow: 0 0 10px rgba(46, 160, 67, 0.35), inset 0 0 8px rgba(46, 160, 67, 0.15);
+  }
+  button.hw-btn.is-danger-active {
+    border-color: var(--accent-red);
+    box-shadow: 0 0 10px rgba(248, 81, 73, 0.4), inset 0 0 8px rgba(248, 81, 73, 0.18);
+  }
+
+  .btn-main { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+  .btn-sub { font-size: 9px; color: #8b949e; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+  .dpad-wrap { display: flex; align-items: center; justify-content: center; }
+
+  .dpad {
+    display: grid;
+    grid-template-columns: 44px 46px 44px;
+    grid-template-rows: 38px 44px 38px;
+    gap: 4px;
+    background: #101216;
+    padding: 7px;
+    border-radius: 16px;
+    border: 1px solid #2b303a;
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.85);
+  }
+
+  .dpad button { min-height: 0; padding: 0; border-radius: 7px; font-size: 12px; font-weight: 700; }
+  .dpad-empty { pointer-events: none; }
+
+  #btnOk {
+    background: linear-gradient(180deg, #275eb3 0%, #1c478a 100%);
+    border-color: #4683e6;
+    border-radius: 50%;
+    font-size: 10px;
+  }
+
+  .unit-footer {
+    margin-top: 9px;
+    padding-top: 7px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 10px;
+    color: #7d8590;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  @media (max-width: 760px) {
+    .oled-screen { grid-template-columns: 1fr; gap: 5px; }
+    .controls-deck { grid-template-columns: 1fr; gap: 10px; }
+    .dpad-wrap { order: -1; }
+  }
+
+  @media (max-height: 500px) and (orientation: landscape) {
+    #generatorUnit { padding: 8px 12px; bottom: calc(6px + env(safe-area-inset-bottom)); }
+    .oled-bezel { padding: 5px 8px; margin-bottom: 7px; }
+    .oled-screen { padding: 5px 8px; grid-template-columns: 1.3fr 1fr 1.1fr; }
+    .controls-deck { grid-template-columns: 1.3fr 0.75fr 1.3fr; gap: 8px; }
+    .dpad-wrap { order: 0; }
+    .dpad { grid-template-columns: 36px 38px 36px; grid-template-rows: 32px 36px 32px; }
+    button.hw-btn { min-height: 36px; padding: 4px; }
+    .unit-footer { display: none; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- Zoiid Tech Startup Splash Screen -->
+  <div id="splashScreen" role="dialog" aria-label="Zoiid Tech Boot Screen">
+    <div class="splash-card">
+      <div class="splash-bars">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <h1 class="splash-logo">ZOIID TECH</h1>
+      <div class="splash-sub">HD &amp; 4K HDMI Video Signal Generator</div>
+      <div class="splash-progress-track">
+        <div class="splash-progress-fill"></div>
+      </div>
+      <div class="splash-status" id="splashStatus">INITIALIZING SMPTE EG 1 RASTER ENGINE...</div>
+      <div class="splash-skip">Tap or Click Anywhere to Launch Immediately</div>
+    </div>
+  </div>
+
+  <!-- Video Output Stage -->
+  <div id="stage">
+    <canvas id="patternCanvas" width="1920" height="1080"></canvas>
+    <video id="iosVideoSink" playsinline muted autoplay></video>
+  </div>
+
+  <div id="restoreHint">OSD Hidden — Tap Screen or Press [H] to Show</div>
+
+  <!-- Portable Video Generator Hardware Bezel -->
+  <section id="generatorUnit" aria-label="Zoiid Tech Portable HDMI Video Generator">
+    <div class="unit-header">
+      <div class="brand">
+        <span class="brand-tag">ZOIID TECH</span>
+        <span style="color:#4b5563;">|</span>
+        <span>VTG-4K</span>
+        <span style="color:#4b5563;">|</span>
+        <span id="deviceBadge">Mobile / HDMI Generator</span>
+      </div>
+      <div class="status-leds">
+        <div class="led-wrap"><span class="led green"></span>PWR</div>
+        <div class="led-wrap"><span class="led green" id="ledLive"></span>VIDEO</div>
+        <div class="led-wrap"><span class="led" id="ledWake"></span>WAKE</div>
+        <div class="led-wrap"><span class="led" id="ledAudio"></span>AUDIO</div>
+        <div class="led-wrap"><span class="led" id="ledBlue"></span>BLUE</div>
+        <div class="led-wrap"><span class="led" id="ledRec"></span>REC</div>
+      </div>
+    </div>
+
+    <div class="oled-bezel">
+      <div class="oled-screen">
+        <div class="oled-col">
+          <span class="oled-label">Video Pattern</span>
+          <span class="oled-val" id="oledPattern">SMPTE EG 1 (75% + PLUGE)</span>
+          <span class="oled-sub" id="oledPatternSub">16:9 Full | Motion TC: ON | Blue: OFF</span>
+        </div>
+        <div class="oled-col">
+          <span class="oled-label">Video Format &amp; Swing</span>
+          <span class="oled-val" id="oledTiming">HD 1080p @ 60p</span>
+          <span class="oled-sub" id="oledRange">VIDEO 16–235 (Rec.709 / 0 IRE)</span>
+        </div>
+        <div class="oled-col">
+          <span class="oled-label">HDMI Link / Timecode</span>
+          <span class="oled-val" id="oledDisplay">00:00:00:00 | 60 Hz</span>
+          <span class="oled-sub" id="oledAudio">Audio: OFF | Link: Detecting...</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls-deck">
+      <div class="btn-cluster">
+        <button class="hw-btn" id="btnPattern">
+          <span class="btn-main">PATTERN</span>
+          <span class="btn-sub" id="subPattern">SMPTE EG 1</span>
+        </button>
+        <button class="hw-btn" id="btnRes">
+          <span class="btn-main">FORMAT</span>
+          <span class="btn-sub" id="subRes">1920×1080</span>
+        </button>
+        <button class="hw-btn" id="btnRange">
+          <span class="btn-main">LEVELS</span>
+          <span class="btn-sub" id="subRange">VIDEO 16-235</span>
+        </button>
+        <button class="hw-btn" id="btnFps">
+          <span class="btn-main">CADENCE</span>
+          <span class="btn-sub" id="subFps">60 FPS</span>
+        </button>
+        <button class="hw-btn" id="btnBlueOnly">
+          <span class="btn-main">BLUE ONLY</span>
+          <span class="btn-sub" id="subBlue">OFF</span>
+        </button>
+        <button class="hw-btn" id="btnAspect">
+          <span class="btn-main">ASPECT</span>
+          <span class="btn-sub" id="subAspect">16:9 FULL</span>
+        </button>
+      </div>
+
+      <div class="dpad-wrap">
+        <div class="dpad">
+          <div class="dpad-empty"></div>
+          <button class="hw-btn" id="btnUp">▲</button>
+          <div class="dpad-empty"></div>
+
+          <button class="hw-btn" id="btnLeft">◄</button>
+          <button class="hw-btn" id="btnOk">LIVE</button>
+          <button class="hw-btn" id="btnRight">►</button>
+
+          <div class="dpad-empty"></div>
+          <button class="hw-btn" id="btnDown">▼</button>
+          <div class="dpad-empty"></div>
+        </div>
+      </div>
+
+      <div class="btn-cluster">
+        <button class="hw-btn" id="btnMotion">
+          <span class="btn-main">MOTION / TC</span>
+          <span class="btn-sub" id="subMotion">ON (LIVE)</span>
+        </button>
+        <button class="hw-btn" id="btnAudio">
+          <span class="btn-main">AUDIO 1kHz</span>
+          <span class="btn-sub" id="subAudio">MUTED</span>
+        </button>
+        <button class="hw-btn" id="btnToneMode">
+          <span class="btn-main">SYNC / TONE</span>
+          <span class="btn-sub" id="subToneMode">-20 dBFS ST</span>
+        </button>
+        <button class="hw-btn" id="btnRec">
+          <span class="btn-main">REC CLIP</span>
+          <span class="btn-sub" id="subRec">READY</span>
+        </button>
+        <button class="hw-btn" id="btnFullscreen">
+          <span class="btn-main" id="mainFullscreen">FULLSCREEN</span>
+          <span class="btn-sub" id="subFullscreen">WINDOWED</span>
+        </button>
+        <button class="hw-btn" id="btnHideOsd">
+          <span class="btn-main">HIDE OSD</span>
+          <span class="btn-sub">TAP TO SHOW</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="unit-footer">
+      <span>Zoiid Tech · SMPTE EG 1: 75% Bars (2/3) · Rev-Blue (1/12) · -I / 100%W / +Q / 0% / PLUGE (1/4)</span>
+      <span id="footerTip">Mobile Tip: Use DeX/Ready For if available, or Landscape + Fullscreen</span>
+    </div>
+  </section>
+
+<script>
+(() => {
+  const canvas = document.getElementById('patternCanvas');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const iosVideo = document.getElementById('iosVideoSink');
+  const splashEl = document.getElementById('splashScreen');
+  const splashStatus = document.getElementById('splashStatus');
+
+  // Splash Screen Boot Sequence
+  let splashDismissed = false;
+  function dismissSplash() {
+    if (splashDismissed) return;
+    splashDismissed = true;
+    requestWakeLock();
+    splashEl.classList.add('fade-out');
+    setTimeout(() => { splashEl.style.display = 'none'; }, 480);
+  }
+  setTimeout(() => { splashStatus.textContent = 'LOCKING REC.709 / PLUGE LEVELS...'; }, 750);
+  setTimeout(() => { splashStatus.textContent = 'READY — OUTPUTTING SMPTE EG 1'; }, 1450);
+  setTimeout(dismissSplash, 2100);
+  splashEl.addEventListener('click', dismissSplash);
+
+  // Detect iPhone, iPad, Samsung, Motorola, Google Pixel
+  const ua = navigator.userAgent || '';
+  const isIPhone  = /iPhone|iPod/i.test(ua);
+  const isIPad    = /iPad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  const brandLabel = (() => {
+    if (isIPhone) return 'iPhone HDMI Mode';
+    if (isIPad)   return 'iPad Stage/HDMI';
+    if (/SM-|Samsung/i.test(ua)) return 'Samsung / DeX Ready';
+    if (/moto|Motorola/i.test(ua)) return 'Motorola / Ready For';
+    if (/Pixel/i.test(ua)) return 'Google Pixel HDMI';
+    if (isAndroid) return 'Android DP Alt-Mode';
+    return 'Desktop / HDMI Generator';
+  })();
+  document.getElementById('deviceBadge').textContent = brandLabel;
+  if (isIPhone) {
+    document.getElementById('mainFullscreen').textContent = 'iOS HDMI OUT';
+    document.getElementById('footerTip').textContent = 'iPhone: Tap [iOS HDMI OUT] for borderless 16:9 external HDMI video';
+  }
+
+  const RESOLUTIONS = [
+    { id: '1080p', name: 'HD 1080p', short: '1920×1080', w: 1920, h: 1080 },
+    { id: '2160p', name: '4K UHD',   short: '3840×2160', w: 3840, h: 2160 },
+    { id: '720p',  name: 'HD 720p',  short: '1280×720',  w: 1280, h: 720  }
+  ];
+
+  const CADENCES = [60, 50, 30, 24];
+
+  const PATTERNS = [
+    { id: 'smpte_eg1',   name: 'SMPTE EG 1 (75% + PLUGE)',    short: 'SMPTE EG 1' },
+    { id: 'smpte_rp219', name: 'SMPTE RP 219 (HD/4K Bars)',   short: 'RP 219 HD' },
+    { id: 'av_sync',     name: 'Motion & A/V Lip-Sync Sweep', short: 'MOTION/SYNC' },
+    { id: 'luma_ramp',   name: '10-bit/8-bit Luma Ramp',      short: 'LUMA RAMP' },
+    { id: 'overscan',    name: 'Overscan, Geometry & Safe',   short: 'OVERSCAN' },
+    { id: 'bars_100',    name: '100% Full-Field Bars',        short: '100% BARS' }
+  ];
+
+  const RANGES = [
+    { id: 'video_0',  label: 'VIDEO 16–235 (Rec.709 / 0 IRE)', short: 'VIDEO 16-235', min: 16, max: 235, blackIre: 0.0,   allowSub: true  },
+    { id: 'full_0',   label: 'FULL 0–255 (0 IRE)',             short: 'FULL 0-255',   min: 0,  max: 255, blackIre: 0.0,   allowSub: false },
+    { id: 'full_75',  label: 'NTSC 0–255 (7.5 IRE Setup)',     short: 'NTSC 7.5 IRE', min: 0,  max: 255, blackIre: 0.075, allowSub: true  }
+  ];
+
+  const TONE_MODES = [
+    { id: 'st_20',  label: '-20 dBFS Stereo 1kHz',    short: '-20 dBFS ST', db: -20, pan: 0,  syncBurst: false },
+    { id: 'st_12',  label: '-12 dBFS Stereo 1kHz',    short: '-12 dBFS ST', db: -12, pan: 0,  syncBurst: false },
+    { id: 'avsync', label: 'Frame-00 A/V Sync Burst', short: 'AV SYNC 00F', db: -12, pan: 0,  syncBurst: true  },
+    { id: 'left',   label: '-20 dBFS Left Only',      short: '-20 dBFS L',  db: -20, pan: -1, syncBurst: false },
+    { id: 'right',  label: '-20 dBFS Right Only',     short: '-20 dBFS R',  db: -20, pan: 1,  syncBurst: false }
+  ];
+
+  const state = {
+    resIdx: 0,
+    cadenceIdx: 0,
+    patIdx: 0,
+    rangeIdx: 0,
+    toneModeIdx: 0,
+    blueOnly: false,
+    aspect43: false,
+    motionOn: true,
+    osdHidden: false,
+    audioOn: false,
+    recording: false,
+    wakeActive: false,
+    iosFsActive: false,
+    measuredHz: 60,
+    totalFrames: 0
+  };
+
+  // Screen Wake Lock
+  let wakeSentinel = null;
+  async function requestWakeLock() {
+    if (!('wakeLock' in navigator)) return;
+    try {
+      if (!wakeSentinel) {
+        wakeSentinel = await navigator.wakeLock.request('screen');
+        state.wakeActive = true;
+        wakeSentinel.addEventListener('release', () => {
+          wakeSentinel = null;
+          state.wakeActive = false;
+          updateLeds();
+        });
+        updateLeds();
+      }
+    } catch (_) {}
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') requestWakeLock();
+  });
+
+  // Web Audio 1 kHz Generator
+  let audioCtx = null;
+  let oscNode = null;
+  let gainNode = null;
+  let panNode = null;
+  let mediaDest = null;
+
+  function ensureAudioCtx() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      mediaDest = audioCtx.createMediaStreamDestination();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function startAudio() {
+    ensureAudioCtx();
+    stopAudioNodes();
+
+    const mode = TONE_MODES[state.toneModeIdx];
+    oscNode = audioCtx.createOscillator();
+    oscNode.type = 'sine';
+    oscNode.frequency.setValueAtTime(1000, audioCtx.currentTime);
+
+    gainNode = audioCtx.createGain();
+    const linearAmp = Math.pow(10, mode.db / 20);
+    gainNode.gain.setValueAtTime(mode.syncBurst ? 0 : linearAmp, audioCtx.currentTime);
+
+    panNode = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+    if (panNode) {
+      panNode.pan.setValueAtTime(mode.pan, audioCtx.currentTime);
+      oscNode.connect(gainNode);
+      gainNode.connect(panNode);
+      panNode.connect(audioCtx.destination);
+      panNode.connect(mediaDest);
+    } else {
+      oscNode.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      gainNode.connect(mediaDest);
+    }
+    oscNode.start();
+  }
+
+  function triggerFrameZeroBeep() {
+    if (!state.audioOn || !audioCtx || !gainNode) return;
+    const mode = TONE_MODES[state.toneModeIdx];
+    if (!mode.syncBurst) return;
+    const linearAmp = Math.pow(10, mode.db / 20);
+    const now = audioCtx.currentTime;
+    gainNode.gain.cancelScheduledValues(now);
+    gainNode.gain.setValueAtTime(linearAmp, now);
+    gainNode.gain.setValueAtTime(0, now + 0.035);
+  }
+
+  function stopAudioNodes() {
+    if (oscNode) { try { oscNode.stop(); oscNode.disconnect(); } catch (_) {} oscNode = null; }
+    if (gainNode) { try { gainNode.disconnect(); } catch (_) {} gainNode = null; }
+    if (panNode) { try { panNode.disconnect(); } catch (_) {} panNode = null; }
+  }
+
+  function toggleAudio() {
+    requestWakeLock();
+    state.audioOn = !state.audioOn;
+    if (state.audioOn) startAudio();
+    else stopAudioNodes();
+    updateUI();
+  }
+
+  // Video Level Mapper
+  function mapRGB(rNorm, gNorm, bNorm) {
+    const rng = RANGES[state.rangeIdx];
+    const span = rng.max - rng.min;
+
+    const toCode = (v) => {
+      const ped = rng.blackIre;
+      const level = ped + v * (1 - ped);
+      const raw = Math.round(rng.min + level * span);
+      const lowLimit = rng.allowSub ? 0 : rng.min;
+      return Math.max(lowLimit, Math.min(255, raw));
+    };
+
+    let r = toCode(rNorm);
+    let g = toCode(gNorm);
+    let b = toCode(bNorm);
+
+    if (state.blueOnly) {
+      r = b;
+      g = b;
+    }
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function fillRectExact(x0, y0, x1, y1, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  }
+
+  // SMPTE EG 1-1990 Standard Broadcast Color Bars (75% + Reverse Blue + PLUGE)
+  function drawSmpteEG1(W, H) {
+    ctx.fillStyle = mapRGB(0, 0, 0);
+    ctx.fillRect(0, 0, W, H);
+
+    let ox = 0, pw = W;
+    if (state.aspect43) {
+      pw = Math.round((H * 4) / 3);
+      ox = Math.round((W - pw) / 2);
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    const y1 = Math.round((H * 2) / 3);
+    const y2 = Math.round((H * 3) / 4);
+
+    const bx = [];
+    for (let i = 0; i <= 7; i++) bx.push(ox + Math.round((i * pw) / 7));
+
+    const topBars = [
+      [0.75, 0.75, 0.75], [0.75, 0.75, 0.00], [0.00, 0.75, 0.75],
+      [0.00, 0.75, 0.00], [0.75, 0.00, 0.75], [0.75, 0.00, 0.00], [0.00, 0.00, 0.75]
+    ];
+    for (let i = 0; i < 7; i++) fillRectExact(bx[i], 0, bx[i + 1], y1, mapRGB(...topBars[i]));
+
+    const midBars = [
+      [0.00, 0.00, 0.75], [0.00, 0.00, 0.00], [0.75, 0.00, 0.75],
+      [0.00, 0.00, 0.00], [0.00, 0.75, 0.75], [0.00, 0.00, 0.00], [0.75, 0.75, 0.75]
+    ];
+    for (let i = 0; i < 7; i++) fillRectExact(bx[i], y1, bx[i + 1], y2, mapRGB(...midBars[i]));
+
+    const span5 = bx[5] - bx[0];
+    const qx = [
+      bx[0],
+      bx[0] + Math.round(span5 * 0.25),
+      bx[0] + Math.round(span5 * 0.50),
+      bx[0] + Math.round(span5 * 0.75),
+      bx[5]
+    ];
+
+    const minusI = [0 / 219, 54 / 219, 90 / 219];
+    const plusQ  = [56 / 219, 0 / 219, 102 / 219];
+
+    fillRectExact(qx[0], y2, qx[1], H, mapRGB(...minusI));
+    fillRectExact(qx[1], y2, qx[2], H, mapRGB(1.0, 1.0, 1.0));
+    fillRectExact(qx[2], y2, qx[3], H, mapRGB(...plusQ));
+    fillRectExact(qx[3], y2, qx[4], H, mapRGB(0.0, 0.0, 0.0));
+
+    // PLUGE Strip under Red bar (Bar 6): -4%, 0%, +4%
+    const spanPluge = bx[6] - bx[5];
+    const px = [
+      bx[5],
+      bx[5] + Math.round(spanPluge / 3),
+      bx[5] + Math.round((spanPluge * 2) / 3),
+      bx[6]
+    ];
+    fillRectExact(px[0], y2, px[1], H, mapRGB(-0.04, -0.04, -0.04));
+    fillRectExact(px[1], y2, px[2], H, mapRGB( 0.00,  0.00,  0.00));
+    fillRectExact(px[2], y2, px[3], H, mapRGB( 0.04,  0.04,  0.04));
+
+    fillRectExact(bx[6], y2, bx[7], H, mapRGB(0.0, 0.0, 0.0));
+  }
+
+  // SMPTE RP 219 (HD/4K 16:9 Color Bars)
+  function drawSmpteRP219(W, H) {
+    const sideW = Math.round(W / 8);
+    const coreW = W - sideW * 2;
+    const y1 = Math.round((H * 7) / 12);
+    const y2 = Math.round((H * 8) / 12);
+    const y3 = Math.round((H * 9) / 12);
+
+    const bx = [];
+    for (let i = 0; i <= 7; i++) bx.push(sideW + Math.round((i * coreW) / 7));
+
+    fillRectExact(0, 0, sideW, y2, mapRGB(0.4, 0.4, 0.4));
+    fillRectExact(W - sideW, 0, W, y2, mapRGB(0.4, 0.4, 0.4));
+
+    const topBars = [
+      [0.75, 0.75, 0.75], [0.75, 0.75, 0.0], [0.0, 0.75, 0.75],
+      [0.0, 0.75, 0.0],   [0.75, 0.0, 0.75], [0.75, 0.0, 0.0], [0.0, 0.0, 0.75]
+    ];
+    for (let i = 0; i < 7; i++) fillRectExact(bx[i], 0, bx[i + 1], y1, mapRGB(...topBars[i]));
+
+    fillRectExact(bx[0], y1, bx[1], y2, mapRGB(0.0, 0.75, 0.75));
+    fillRectExact(bx[1], y1, bx[6], y2, mapRGB(0.0, 0.0, 0.0));
+    fillRectExact(bx[6], y1, bx[7], y2, mapRGB(0.0, 0.0, 0.75));
+
+    fillRectExact(0, y2, sideW, y3, mapRGB(1.0, 1.0, 0.0));
+    fillRectExact(W - sideW, y2, W, y3, mapRGB(1.0, 0.0, 0.0));
+    fillRectExact(bx[0], y2, bx[1], y3, mapRGB(1.0, 1.0, 0.0));
+
+    const grad = ctx.createLinearGradient(bx[1], 0, bx[7], 0);
+    grad.addColorStop(0, mapRGB(0, 0, 0));
+    grad.addColorStop(1, mapRGB(1, 1, 1));
+    ctx.fillStyle = grad;
+    ctx.fillRect(bx[1], y2, bx[7] - bx[1], y3 - y2);
+
+    fillRectExact(0, y3, sideW, H, mapRGB(0.15, 0.15, 0.15));
+    fillRectExact(W - sideW, y3, W, H, mapRGB(0.15, 0.15, 0.15));
+    fillRectExact(bx[0], y3, bx[1], H, mapRGB(0.0, 0.0, 0.0));
+    const whiteEnd = bx[1] + Math.round((bx[3] - bx[1]) * 0.75);
+    fillRectExact(bx[1], y3, whiteEnd, H, mapRGB(1.0, 1.0, 1.0));
+    fillRectExact(whiteEnd, y3, bx[5], H, mapRGB(0.0, 0.0, 0.0));
+
+    const pW = bx[6] - bx[5];
+    const steps = [-0.02, 0.0, 0.02, 0.0, 0.04];
+    for (let s = 0; s < 5; s++) {
+      fillRectExact(
+        bx[5] + Math.round((s * pW) / 5), y3,
+        bx[5] + Math.round(((s + 1) * pW) / 5), H,
+        mapRGB(steps[s], steps[s], steps[s])
+      );
+    }
+    fillRectExact(bx[6], y3, bx[7], H, mapRGB(0.0, 0.0, 0.0));
+  }
+
+  // Motion & A/V Lip-Sync Clapper Sweep
+  function drawAvSyncSweep(W, H, fps, frameInSec) {
+    fillRectExact(0, 0, W, H, mapRGB(0.05, 0.05, 0.05));
+
+    const trackX = Math.round(W * 0.08);
+    const trackW = Math.round(W * 0.84);
+    const trackY = Math.round(H * 0.28);
+    const trackH = Math.round(H * 0.18);
+
+    for (let f = 0; f < fps; f++) {
+      const fx = trackX + Math.round((f * trackW) / fps);
+      const fw = Math.max(2, Math.round(trackW / fps) - 2);
+      const isZero = (f === 0);
+      fillRectExact(fx, trackY, fx + fw, trackY + trackH,
+        f === frameInSec
+          ? mapRGB(isZero ? 1 : 0.2, isZero ? 0.2 : 1, isZero ? 0.2 : 0.9)
+          : mapRGB(0.16, 0.16, 0.16)
+      );
+    }
+
+    const boxSize = Math.round(H * 0.22);
+    const bx = Math.round((W - boxSize) / 2);
+    const by = Math.round(H * 0.56);
+    fillRectExact(bx, by, bx + boxSize, by + boxSize,
+      frameInSec === 0 ? mapRGB(1, 1, 1) : mapRGB(0.12, 0.12, 0.12)
+    );
+
+    ctx.fillStyle = mapRGB(0.85, 0.85, 0.85);
+    ctx.font = `700 ${Math.round(H * 0.030)}px ui-monospace, monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillText(`ZOIID TECH · AV SYNC & FRAME-DROP SWEEP (${fps} FPS)`, W / 2, trackY - Math.round(H * 0.04));
+  }
+
+  // Luma Ramp + PLUGE
+  function drawLumaRamp(W, H) {
+    const yMid = Math.round(H * 0.5);
+    const grad = ctx.createLinearGradient(0, 0, W, 0);
+    grad.addColorStop(0, mapRGB(0, 0, 0));
+    grad.addColorStop(1, mapRGB(1, 1, 1));
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, yMid);
+
+    for (let i = 0; i < 11; i++) {
+      const v = i / 10;
+      fillRectExact(Math.round((i * W) / 11), yMid, Math.round(((i + 1) * W) / 11), Math.round(H * 0.82), mapRGB(v, v, v));
+    }
+    fillRectExact(0, Math.round(H * 0.82), Math.round(W / 3), H, mapRGB(-0.04, -0.04, -0.04));
+    fillRectExact(Math.round(W / 3), Math.round(H * 0.82), Math.round((W * 2) / 3), H, mapRGB(0, 0, 0));
+    fillRectExact(Math.round((W * 2) / 3), Math.round(H * 0.82), W, H, mapRGB(0.04, 0.04, 0.04));
+  }
+
+  // Overscan & Safe Areas
+  function drawOverscan(W, H) {
+    fillRectExact(0, 0, W, H, mapRGB(0.06, 0.06, 0.06));
+    const step = W >= 3840 ? 120 : 60;
+    ctx.strokeStyle = mapRGB(0.4, 0.4, 0.4);
+    ctx.lineWidth = W >= 3840 ? 2 : 1;
+    ctx.beginPath();
+    for (let x = step; x < W; x += step) { ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); }
+    for (let y = step; y < H; y += step) { ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); }
+    ctx.stroke();
+
+    ctx.strokeStyle = mapRGB(1, 0.2, 0.2);
+    ctx.lineWidth = W >= 3840 ? 4 : 2;
+    ctx.strokeRect(2, 2, W - 4, H - 4);
+
+    ctx.strokeStyle = mapRGB(0, 0.85, 0.85);
+    ctx.strokeRect(Math.round(W * 0.035), Math.round(H * 0.035), Math.round(W * 0.93), Math.round(H * 0.93));
+    ctx.strokeStyle = mapRGB(0.95, 0.85, 0);
+    ctx.strokeRect(Math.round(W * 0.05), Math.round(H * 0.05), Math.round(W * 0.90), Math.round(H * 0.90));
+
+    ctx.strokeStyle = mapRGB(1, 1, 1);
+    ctx.beginPath();
+    ctx.arc(W / 2, H / 2, Math.round(H * 0.40), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  function draw100Bars(W, H) {
+    const colors = [[1,1,1],[1,1,0],[0,1,1],[0,1,0],[1,0,1],[1,0,0],[0,0,1],[0,0,0]];
+    for (let i = 0; i < 8; i++) {
+      fillRectExact(Math.round((i * W) / 8), 0, Math.round(((i + 1) * W) / 8), H, mapRGB(...colors[i]));
+    }
+  }
+
+  function formatTimecode(totalFrames, fps) {
+    const ff = totalFrames % fps;
+    const totalSec = Math.floor(totalFrames / fps);
+    const ss = totalSec % 60;
+    const mm = Math.floor(totalSec / 60) % 60;
+    const hh = Math.floor(totalSec / 3600) % 24;
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(hh)}:${pad(mm)}:${pad(ss)}:${pad(ff)}`;
+  }
+
+  function drawLiveMotionOverlay(W, H, fps, tcStr, frameInSec) {
+    const boxH = Math.round(H * 0.068);
+    const boxW = Math.round(W * 0.30);
+    const bx = Math.round((W - boxW) / 2);
+    const by = Math.round(H * 0.045);
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+    ctx.fillRect(bx, by, boxW, boxH);
+    ctx.strokeStyle = mapRGB(0.65, 0.65, 0.65);
+    ctx.lineWidth = W >= 3840 ? 2 : 1;
+    ctx.strokeRect(bx, by, boxW, boxH);
+
+    const barH = Math.max(4, Math.round(boxH * 0.14));
+    const travel = boxW - Math.round(boxW * 0.18);
+    const pos = Math.round((frameInSec / Math.max(1, fps - 1)) * travel);
+    ctx.fillStyle = frameInSec === 0 ? mapRGB(1, 0.25, 0.25) : mapRGB(0.2, 0.95, 0.7);
+    ctx.fillRect(bx + pos, by + boxH - barH, Math.round(boxW * 0.18), barH);
+
+    const res = RESOLUTIONS[state.resIdx];
+    ctx.fillStyle = mapRGB(0.95, 0.95, 0.95);
+    ctx.font = `700 ${Math.round(boxH * 0.44)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`ZOIID ${tcStr} [${res.id.toUpperCase()}@${fps}]`, W / 2, by + Math.round(boxH * 0.43));
+  }
+
+  function renderFrame() {
+    const res = RESOLUTIONS[state.resIdx];
+    if (canvas.width !== res.w || canvas.height !== res.h) {
+      canvas.width = res.w;
+      canvas.height = res.h;
+    }
+
+    const fps = CADENCES[state.cadenceIdx];
+    const frameInSec = state.totalFrames % fps;
+    const pat = PATTERNS[state.patIdx].id;
+
+    if (pat === 'smpte_eg1') drawSmpteEG1(res.w, res.h);
+    else if (pat === 'smpte_rp219') drawSmpteRP219(res.w, res.h);
+    else if (pat === 'av_sync') drawAvSyncSweep(res.w, res.h, fps, frameInSec);
+    else if (pat === 'luma_ramp') drawLumaRamp(res.w, res.h);
+    else if (pat === 'overscan') drawOverscan(res.w, res.h);
+    else if (pat === 'bars_100') draw100Bars(res.w, res.h);
+
+    const tcStr = formatTimecode(state.totalFrames, fps);
+    if (state.motionOn && pat !== 'av_sync') {
+      drawLiveMotionOverlay(res.w, res.h, fps, tcStr, frameInSec);
+    }
+
+    document.getElementById('oledDisplay').textContent = `${tcStr} | ${state.measuredHz} Hz`;
+  }
+
+  // Video Engine Loop
+  let lastFrameTime = performance.now();
+  let hzCounter = 0;
+  let hzTimer = performance.now();
+
+  function videoLoop(now) {
+    hzCounter++;
+    if (now - hzTimer >= 1000) {
+      state.measuredHz = Math.round((hzCounter * 1000) / (now - hzTimer));
+      hzCounter = 0;
+      hzTimer = now;
+      updateViewportStatus();
+    }
+
+    const fps = CADENCES[state.cadenceIdx];
+    const interval = 1000 / fps;
+    const elapsed = now - lastFrameTime;
+
+    if (elapsed >= interval - 1) {
+      lastFrameTime = now - (elapsed % interval);
+      if (state.motionOn || PATTERNS[state.patIdx].id === 'av_sync') {
+        state.totalFrames++;
+        if (state.totalFrames % fps === 0) triggerFrameZeroBeep();
+        renderFrame();
+      }
+    }
+    requestAnimationFrame(videoLoop);
+  }
+  requestAnimationFrame(videoLoop);
+
+  // Fullscreen Handling (iPhone Native Video Sink + Android/DeX/Desktop Fullscreen + Landscape Lock)
+  function startIosFullscreen() {
+    if (!canvas.captureStream || !iosVideo.webkitEnterFullscreen) {
+      alert('Rotate iPhone to Landscape and tap HIDE OSD for clean HDMI output.');
+      return;
+    }
+    const fps = CADENCES[state.cadenceIdx];
+    const stream = canvas.captureStream(fps);
+    iosVideo.srcObject = stream;
+    iosVideo.play().then(() => {
+      try {
+        iosVideo.webkitEnterFullscreen();
+        state.iosFsActive = true;
+        updateUI();
+      } catch (_) {}
+    }).catch(() => {});
+  }
+
+  iosVideo.addEventListener('webkitendfullscreen', () => {
+    state.iosFsActive = false;
+    iosVideo.pause();
+    iosVideo.srcObject = null;
+    updateUI();
+  });
+
+  async function toggleFullscreen() {
+    requestWakeLock();
+    if (isIPhone) {
+      startIosFullscreen();
+      return;
+    }
+    if (!document.fullscreenElement) {
+      try {
+        await document.documentElement.requestFullscreen();
+        if (screen.orientation && screen.orientation.lock) {
+          screen.orientation.lock('landscape').catch(() => {});
+        }
+      } catch (_) {}
+    } else {
+      try {
+        await document.exitFullscreen();
+        if (screen.orientation && screen.orientation.unlock) {
+          screen.orientation.unlock();
+        }
+      } catch (_) {}
+    }
+  }
+
+  // Live Video Clip Recorder
+  let recorder = null;
+  let recChunks = [];
+  function toggleRecording() {
+    if (state.recording) {
+      recorder?.stop();
+      state.recording = false;
+      updateUI();
+      return;
+    }
+    if (!canvas.captureStream || typeof MediaRecorder === 'undefined') {
+      alert('Video clip recording is not supported on this browser.');
+      return;
+    }
+
+    const fps = CADENCES[state.cadenceIdx];
+    const videoStream = canvas.captureStream(fps);
+    let tracks = [...videoStream.getVideoTracks()];
+    if (state.audioOn && mediaDest) {
+      tracks = tracks.concat(mediaDest.stream.getAudioTracks());
+    }
+    const combined = new MediaStream(tracks);
+
+    const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+      ? 'video/webm;codecs=vp9'
+      : 'video/webm';
+
+    recChunks = [];
+    try {
+      recorder = new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: 18_000_000 });
+    } catch (_) {
+      alert('Video recording failed to initialize on this device.');
+      return;
+    }
+
+    recorder.ondataavailable = (e) => { if (e.data.size > 0) recChunks.push(e.data); };
+    recorder.onstop = () => {
+      const blob = new Blob(recChunks, { type: mime });
+      const res = RESOLUTIONS[state.resIdx];
+      const pat = PATTERNS[state.patIdx].id;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `zoiid_${pat}_${res.w}x${res.h}_${fps}fps.webm`;
+      a.click();
+    };
+
+    recorder.start();
+    state.recording = true;
+    updateUI();
+  }
+
+  function updateLeds() {
+    document.getElementById('ledWake').className  = 'led' + (state.wakeActive ? ' green' : '');
+    document.getElementById('ledAudio').className = 'led' + (state.audioOn ? ' green' : '');
+    document.getElementById('ledBlue').className  = 'led' + (state.blueOnly ? ' blue' : '');
+    document.getElementById('ledRec').className   = 'led' + (state.recording ? ' red' : '');
+    document.getElementById('ledLive').className  = 'led' + (state.motionOn ? ' green' : ' amber');
+  }
+
+  function updateViewportStatus() {
+    const res = RESOLUTIONS[state.resIdx];
+    const dpr = window.devicePixelRatio || 1;
+    const physW = Math.round(window.innerWidth * dpr);
+    const physH = Math.round(window.innerHeight * dpr);
+    const tone = TONE_MODES[state.toneModeIdx];
+    const audioTxt = state.audioOn ? tone.short : 'OFF';
+    const matchStr = (physW === res.w && physH === res.h) ? '' : ' [SCALED]';
+    document.getElementById('oledAudio').textContent = `Audio: ${audioTxt} | Link: ${physW}×${physH}${matchStr}`;
+  }
+
+  function updateUI() {
+    const res = RESOLUTIONS[state.resIdx];
+    const fps = CADENCES[state.cadenceIdx];
+    const pat = PATTERNS[state.patIdx];
+    const rng = RANGES[state.rangeIdx];
+    const tone = TONE_MODES[state.toneModeIdx];
+
+    document.getElementById('oledPattern').textContent = pat.name;
+    document.getElementById('oledPatternSub').textContent =
+      `${state.aspect43 && pat.id === 'smpte_eg1' ? '4:3 Pillar' : '16:9 Full'} | Motion TC: ${state.motionOn ? 'ON' : 'OFF'} | Blue: ${state.blueOnly ? 'ON' : 'OFF'}`;
+    document.getElementById('oledTiming').textContent = `${res.name} @ ${fps}p (${res.short})`;
+    document.getElementById('oledRange').textContent = rng.label;
+
+    document.getElementById('subPattern').textContent = pat.short;
+    document.getElementById('subRes').textContent = res.short;
+    document.getElementById('subRange').textContent = rng.short;
+    document.getElementById('subFps').textContent = `${fps} FPS`;
+    document.getElementById('subBlue').textContent = state.blueOnly ? 'ON' : 'OFF';
+    document.getElementById('subAspect').textContent = state.aspect43 ? '4:3 PILLAR' : '16:9 FULL';
+    document.getElementById('subMotion').textContent = state.motionOn ? 'ON (LIVE)' : 'STATIC';
+    document.getElementById('subAudio').textContent = state.audioOn ? 'ON (1kHz)' : 'MUTED';
+    document.getElementById('subToneMode').textContent = tone.short;
+    document.getElementById('subRec').textContent = state.recording ? 'STOP / SAVE' : 'READY';
+
+    const fsActive = !!document.fullscreenElement || state.iosFsActive;
+    document.getElementById('subFullscreen').textContent = fsActive ? 'ACTIVE' : 'WINDOWED';
+
+    document.getElementById('btnBlueOnly').classList.toggle('is-active', state.blueOnly);
+    document.getElementById('btnMotion').classList.toggle('is-green-active', state.motionOn);
+    document.getElementById('btnAudio').classList.toggle('is-active', state.audioOn);
+    document.getElementById('btnRec').classList.toggle('is-danger-active', state.recording);
+    document.getElementById('btnFullscreen').classList.toggle('is-active', fsActive);
+    document.body.classList.toggle('osd-hidden', state.osdHidden);
+
+    updateLeds();
+    updateViewportStatus();
+    renderFrame();
+  }
+
+  function toggleOsd() {
+    requestWakeLock();
+    state.osdHidden = !state.osdHidden;
+    if (state.osdHidden) {
+      const hint = document.getElementById('restoreHint');
+      hint.classList.add('flash');
+      setTimeout(() => hint.classList.remove('flash'), 2200);
+    }
+    updateUI();
+  }
+
+  // Tap anywhere on pattern stage when OSD is hidden to restore controls
+  document.getElementById('stage').addEventListener('click', () => {
+    if (state.osdHidden) toggleOsd();
+  });
+
+  // Button Bindings
+  document.getElementById('btnPattern').onclick = () => { requestWakeLock(); state.patIdx = (state.patIdx + 1) % PATTERNS.length; updateUI(); };
+  document.getElementById('btnRight').onclick   = () => { requestWakeLock(); state.patIdx = (state.patIdx + 1) % PATTERNS.length; updateUI(); };
+  document.getElementById('btnLeft').onclick    = () => { requestWakeLock(); state.patIdx = (state.patIdx - 1 + PATTERNS.length) % PATTERNS.length; updateUI(); };
+  document.getElementById('btnRes').onclick     = () => { requestWakeLock(); state.resIdx = (state.resIdx + 1) % RESOLUTIONS.length; updateUI(); };
+  document.getElementById('btnUp').onclick      = () => { requestWakeLock(); state.resIdx = (state.resIdx + 1) % RESOLUTIONS.length; updateUI(); };
+  document.getElementById('btnDown').onclick    = () => { requestWakeLock(); state.resIdx = (state.resIdx - 1 + RESOLUTIONS.length) % RESOLUTIONS.length; updateUI(); };
+  document.getElementById('btnRange').onclick   = () => { requestWakeLock(); state.rangeIdx = (state.rangeIdx + 1) % RANGES.length; updateUI(); };
+  document.getElementById('btnFps').onclick     = () => { requestWakeLock(); state.cadenceIdx = (state.cadenceIdx + 1) % CADENCES.length; updateUI(); };
+  document.getElementById('btnBlueOnly').onclick= () => { requestWakeLock(); state.blueOnly = !state.blueOnly; updateUI(); };
+  document.getElementById('btnAspect').onclick  = () => { requestWakeLock(); state.aspect43 = !state.aspect43; updateUI(); };
+  document.getElementById('btnMotion').onclick  = () => { requestWakeLock(); state.motionOn = !state.motionOn; updateUI(); };
+  document.getElementById('btnOk').onclick      = () => { requestWakeLock(); state.motionOn = !state.motionOn; updateUI(); };
+  document.getElementById('btnAudio').onclick   = toggleAudio;
+  document.getElementById('btnToneMode').onclick= () => {
+    requestWakeLock();
+    state.toneModeIdx = (state.toneModeIdx + 1) % TONE_MODES.length;
+    if (state.audioOn) startAudio();
+    updateUI();
+  };
+  document.getElementById('btnRec').onclick     = toggleRecording;
+  document.getElementById('btnFullscreen').onclick = toggleFullscreen;
+  document.getElementById('btnHideOsd').onclick = toggleOsd;
+  document.getElementById('restoreHint').onclick = toggleOsd;
+
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (k === 'h') toggleOsd();
+    else if (k === 'arrowright') { state.patIdx = (state.patIdx + 1) % PATTERNS.length; updateUI(); }
+    else if (k === 'arrowleft')  { state.patIdx = (state.patIdx - 1 + PATTERNS.length) % PATTERNS.length; updateUI(); }
+    else if (k === 'arrowup' || k === 'r') { state.resIdx = (state.resIdx + 1) % RESOLUTIONS.length; updateUI(); }
+    else if (k === 'arrowdown')  { state.resIdx = (state.resIdx - 1 + RESOLUTIONS.length) % RESOLUTIONS.length; updateUI(); }
+    else if (k === 'c') { state.cadenceIdx = (state.cadenceIdx + 1) % CADENCES.length; updateUI(); }
+    else if (k === 'l') { state.rangeIdx = (state.rangeIdx + 1) % RANGES.length; updateUI(); }
+    else if (k === 'b') { state.blueOnly = !state.blueOnly; updateUI(); }
+    else if (k === 'a') { state.aspect43 = !state.aspect43; updateUI(); }
+    else if (k === 't' || k === 'enter') { state.motionOn = !state.motionOn; updateUI(); }
+    else if (k === 'm') toggleAudio();
+    else if (k === 'f') toggleFullscreen();
+  });
+
+  window.addEventListener('resize', updateViewportStatus);
+  document.addEventListener('fullscreenchange', updateUI);
+
+  updateUI();
+})();
+</script>
+</body>
+</html>
